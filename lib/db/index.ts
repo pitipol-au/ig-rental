@@ -106,6 +106,7 @@ const CACHE_TTL_MS = 30 * 1000;
 export const CACHE_KEYS = {
   catalog: 'catalog',
   shop: 'shop',
+  igToken: 'igToken',
 } as const;
 
 type Entry = { value: unknown; at: number };

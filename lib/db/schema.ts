@@ -404,6 +404,41 @@ export const digests = pgTable(
   (t) => [uniqueIndex('digests_shop_day_idx').on(t.shopId, t.day)]
 );
 
+/* ─────────────────────────────────────────────────────────────
+   ig_tokens — the Instagram access token, kept fresh by the daily cron
+
+   Long-lived Instagram tokens die after 60 days. An env var cannot be
+   rewritten by the app, so the refreshed token has to live somewhere
+   the app can write: here, not Redis, because the free Upstash
+   database is deleted after 14 idle days and the token would go with
+   it.
+
+   A table of its own rather than columns on shops, so a secret never
+   rides along when a shop row is read for the dashboard.
+
+   envHash is the sha256 of the IG_ACCESS_TOKEN env value this row was
+   refreshed from. When a person pastes a new token into the env (as
+   after an expiry), the hash stops matching and the env wins again —
+   otherwise an old refreshed token in this table would silently
+   override the one just generated.
+
+   Created by scripts/create-ig-tokens.mjs, NOT `npm run db:push`: this
+   database is shared with other shops' deployments, and push would
+   try to make the whole database match this one schema file.
+   ───────────────────────────────────────────────────────────── */
+
+export const igTokens = pgTable('ig_tokens', {
+  shopId: integer('shop_id')
+    .primaryKey()
+    .references(() => shops.id, { onDelete: 'cascade' }),
+  token: text('token').notNull(),
+  envHash: text('env_hash').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  refreshedAt: timestamp('refreshed_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 /* ── Inferred types, so the app never hand-writes a row shape ── */
 
 export type Shop = typeof shops.$inferSelect;

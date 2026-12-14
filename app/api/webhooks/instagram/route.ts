@@ -24,6 +24,7 @@ import { analyze } from '../../../../lib/extract';
 import { analyzeImage, findSimilar } from '../../../../lib/image';
 import { saveOrder } from '../../../../lib/orders';
 import { syncIfStale } from '../../../../lib/sync';
+import { getIgToken } from '../../../../lib/igToken';
 import { logMessage, setHandover, pruneIfDue } from '../../../../lib/conversations';
 import {
   isTakenOver,
@@ -464,7 +465,7 @@ async function sendMessage(recipientId: string, text: string) {
   const res = await fetch('https://graph.instagram.com/v23.0/me/messages', {
     method: 'POST',
     headers: {
-      authorization: `Bearer ${process.env.IG_ACCESS_TOKEN}`,
+      authorization: `Bearer ${await getIgToken()}`,
       'content-type': 'application/json',
     },
     body: JSON.stringify({

@@ -33,6 +33,7 @@
 import { eq, and, asc } from 'drizzle-orm';
 import { db, getShopId, cached, invalidate, CACHE_KEYS } from './db';
 import { products, type Product } from './db/schema';
+import { getIgToken } from './igToken';
 
 export type { Product };
 
@@ -69,7 +70,7 @@ export async function getProducts(): Promise<Product[]> {
 
 export async function getIgPosts(limit = 100): Promise<IgPost[]> {
   try {
-    const token = process.env.IG_ACCESS_TOKEN;
+    const token = await getIgToken();
     const res = await fetch(
       `https://graph.instagram.com/v23.0/me/media` +
       `?fields=id,caption,permalink&limit=${limit}&access_token=${token}`,

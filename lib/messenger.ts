@@ -27,6 +27,7 @@ import { eq, and } from 'drizzle-orm';
 import { db, getShopId } from './db';
 import { conversations } from './db/schema';
 import { markBotSent } from './memory';
+import { getIgToken } from './igToken';
 
 const GRAPH = 'https://graph.instagram.com/v23.0/me/messages';
 
@@ -43,7 +44,8 @@ export type SendResult =
  * whole webhook, and everything it imports, along with it.
  */
 export async function sendDM(recipientId: string, text: string): Promise<SendResult> {
-  if (!process.env.IG_ACCESS_TOKEN) {
+  const token = await getIgToken();
+  if (!token) {
     return { ok: false, windowClosed: false, error: 'IG_ACCESS_TOKEN is not set' };
   }
 
@@ -56,7 +58,7 @@ export async function sendDM(recipientId: string, text: string): Promise<SendRes
     const res = await fetch(GRAPH, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${process.env.IG_ACCESS_TOKEN}`,
+        authorization: `Bearer ${token}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({

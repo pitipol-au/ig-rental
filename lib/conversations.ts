@@ -29,6 +29,7 @@ import { eq, and, lt, desc, asc } from 'drizzle-orm';
 import { db, getShopId } from './db';
 import { conversations, messages, type Conversation, type Message, type MessageRole } from './db/schema';
 import { claimWindow } from './redis';
+import { getIgToken } from './igToken';
 
 export type { Conversation, Message, MessageRole };
 
@@ -227,7 +228,7 @@ export async function fetchCustomerProfile(convo: Conversation): Promise<void> {
     const res = await fetch(
       `https://graph.instagram.com/${IG_API_VERSION}/${convo.customerId}` +
       `?fields=name,username,profile_pic,follower_count,is_verified_user` +
-      `&access_token=${process.env.IG_ACCESS_TOKEN}`,
+      `&access_token=${await getIgToken()}`,
       { cache: 'no-store', signal: AbortSignal.timeout(8000) }
     );
 
