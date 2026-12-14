@@ -14,7 +14,7 @@
 |---|---|
 | โฟลเดอร์ในเครื่อง | `C:\Users\shinc\Documents\Work\ig-rental` |
 | GitHub | `pitipol-au/ig-rental` (ตอนนี้เป็น **public** ควรเปลี่ยนเป็น private) |
-| branch ที่ทำงานอยู่ | `rental-project` → track `origin/main` |
+| branch ที่ทำงานอยู่ | `main` → track `origin/main` |
 | ชื่อ package | `ig-rental` (เปลี่ยนจาก `ig-webhook`) |
 
 ---
