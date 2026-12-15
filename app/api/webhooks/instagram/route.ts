@@ -19,7 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { after } from 'next/server';
-import { getAIReply, chooseLang } from '../../../../lib/ai';
+import { draftAIReply, chooseLang } from '../../../../lib/ai';
 import { analyze } from '../../../../lib/extract';
 import { analyzeImage, findSimilar } from '../../../../lib/image';
 import { saveOrder } from '../../../../lib/orders';
@@ -298,14 +298,26 @@ async function handleEvent(event: any) {
     return;
   }
 
-  /* ── One call: classify intent AND extract the order ─────── */
+  /* ── Two model calls, side by side ────────────────────────
+     analyze() decides what to do; draftAIReply() writes the normal
+     answer. Run in sequence they kept customers waiting 15–30 s, so
+     the draft starts now and is used only if the message ends up in
+     normal conversation (the last branch below). Any other branch
+     drops it unused — see draftAIReply() in lib/ai.ts for why that
+     leaves no trace in history.
+     ─────────────────────────────────────────────────────── */
+  const started = Date.now();
+  const draftPromise = draftAIReply(senderId, text);
   const a = await analyze(senderId, text);
+  const analyzedMs = Date.now() - started;
 
   if (!a) {
     // Analysis failed. Fall back to chatting rather than going silent —
     // a plain answer beats no answer.
     console.error(`[ANALYSIS FAILED] ${senderId} — falling back to chat`);
-    const reply = await getAIReply(senderId, text);
+    const draft = await draftPromise;
+    await draft.commit();
+    const reply = draft.reply;
     await sendMessage(senderId, reply);
     await logMessage({ customerId: senderId, role: 'customer', text, lang });
     await logMessage({ customerId: senderId, role: 'bot', text: reply });
@@ -440,9 +452,18 @@ async function handleEvent(event: any) {
   }
 
   /* ── Everything else: normal conversation ────────────────── */
-  const reply = await getAIReply(senderId, text);
+  const draft = await draftPromise;
+  await draft.commit();
+  const reply = draft.reply;
+  const draftedMs = Date.now() - started;
   console.log(`REPLY: ${reply}`);
   await sendMessage(senderId, reply);
+  // Where the wait goes, per message: analyze and draft run together,
+  // so the reply is ready at max(analyze, draft), not their sum.
+  console.log(
+    `[TIMING] analyze=${analyzedMs}ms reply-ready=${draftedMs}ms ` +
+    `sent=${Date.now() - started}ms`
+  );
   await logMessage({ customerId: senderId, role: 'bot', text: reply });
 }
 

@@ -542,7 +542,40 @@ function dropRepeatedDetails(reply: string, prevShop: string, customer: string, 
   return result.length > 0 ? result : reply;
 }
 
+/** A reply that has been generated but not yet written to history. */
+export type ReplyDraft = {
+  reply: string;
+  /** Records the exchange in Redis history. Call only when the reply
+   *  is actually sent; a draft that gets discarded must leave no trace. */
+  commit: () => Promise<void>;
+};
+
+/**
+ * Write the reply and record it in history: the plain, sequential use.
+ */
 export async function getAIReply(senderId: string, text: string): Promise<string> {
+  const draft = await draftAIReply(senderId, text);
+  await draft.commit();
+  return draft.reply;
+}
+
+/**
+ * Generate a reply WITHOUT touching history.
+ *
+ * WHY THIS EXISTS — speed. The webhook makes two Typhoon calls per
+ * message: analyze() to classify, then this to write the answer. Run
+ * one after the other they made a customer wait 15–30 seconds. Most
+ * messages end up as normal conversation, so the webhook starts this
+ * at the same time as analyze() and only uses it if analysis says to.
+ * When analysis takes another branch (an order, a handover) the draft
+ * is dropped, which is why the history write is split out into
+ * commit(): a discarded draft must not leave an answer in the
+ * history the customer never received.
+ *
+ * Never throws: on failure the reply is the fixed fallback, and
+ * commit() does nothing, as before.
+ */
+export async function draftAIReply(senderId: string, text: string): Promise<ReplyDraft> {
   // Reads, never writes. The webhook decides the language once per
   // message and stores it; this used to also call setLang with its
   // own detectLang result, which meant two places deciding and the
@@ -665,12 +698,18 @@ export async function getAIReply(senderId: string, text: string): Promise<string
     if (reply !== raw) console.log(`[TRIM] ${senderId} — removed a repeated product block`);
     if (!reply) throw new Error('empty reply');
 
-    await addTurn(senderId, 'user', text);
-    await addTurn(senderId, 'model', reply);
-
-    return reply;
+    return {
+      reply,
+      commit: async () => {
+        await addTurn(senderId, 'user', text);
+        await addTurn(senderId, 'model', reply);
+      },
+    };
   } catch (err) {
     console.error('AI error:', err);
-    return lang === 'en' ? FALLBACK_EN : FALLBACK_TH;
+    return {
+      reply: lang === 'en' ? FALLBACK_EN : FALLBACK_TH,
+      commit: async () => {},
+    };
   }
 }
