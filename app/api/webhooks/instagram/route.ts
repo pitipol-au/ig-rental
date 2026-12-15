@@ -485,10 +485,18 @@ function orderConfirmation(orderNo: string, total: number, thai: boolean): strin
    Sending
    ───────────────────────────────────────────────────────────── */
 
-/** Show the typing indicator. Instagram clears it by itself when our
- *  reply arrives (or after about 20 seconds). Failure is only logged:
- *  this is cosmetic, and the reply must go out regardless. */
-function showTyping(recipientId: string): void {
+/* Typing indicator.
+   Instagram drops "typing…" after a few seconds, well before a
+   Typhoon reply is ready (tested 15 Dec 2026: it vanished and the chat
+   looked idle again). So it is re-sent every few seconds until
+   sendMessage() goes out for that customer, which stops it. A cap
+   stops it anyway if no reply ever comes (an error, a branch that
+   stays silent), so a customer is never shown typing forever. */
+const TYPING_REFRESH_MS = 4_000;
+const TYPING_MAX_MS = 60_000;
+const typingTimers = new Map<string, ReturnType<typeof setInterval>>();
+
+function sendTypingOn(recipientId: string): void {
   getIgToken()
     .then(token =>
       fetch('https://graph.instagram.com/v23.0/me/messages', {
@@ -508,7 +516,30 @@ function showTyping(recipientId: string): void {
     })
     .catch(err => console.warn('[TYPING] failed:', err));
 }
+
+/** Start "typing…" and keep it up until stopTyping(). Cosmetic only:
+ *  never awaited, failures only logged. */
+function showTyping(recipientId: string): void {
+  stopTyping(recipientId);
+  sendTypingOn(recipientId);
+  const since = Date.now();
+  typingTimers.set(
+    recipientId,
+    setInterval(() => {
+      if (Date.now() - since > TYPING_MAX_MS) return stopTyping(recipientId);
+      sendTypingOn(recipientId);
+    }, TYPING_REFRESH_MS)
+  );
+}
+
+function stopTyping(recipientId: string): void {
+  const timer = typingTimers.get(recipientId);
+  if (timer) clearInterval(timer);
+  typingTimers.delete(recipientId);
+}
 async function sendMessage(recipientId: string, text: string) {
+  stopTyping(recipientId);
+
   // Record before sending so we recognise the echo when it returns.
   await markBotSent(text);
 
