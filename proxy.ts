@@ -80,6 +80,8 @@ export const config = {
     '/api/orders/:path*',
     '/api/handover',
     '/api/handover/:path*',
+    '/api/customer-data',
+    '/api/customer-data/:path*',
     '/api/sync',
     '/api/sync/:path*',
     '/api/health',

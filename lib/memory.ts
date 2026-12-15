@@ -154,6 +154,23 @@ export async function releaseToBot(senderId: string): Promise<void> {
   }
 }
 
+/**
+ * Delete everything Redis holds about one customer, for a data
+ * deletion request (lib/customerData.ts). Unlike the helpers above
+ * this THROWS on failure: a deletion that quietly left the chat
+ * history behind must not be reported as done.
+ */
+export async function forgetCustomer(senderId: string): Promise<void> {
+  await redis.del(
+    k.history(senderId),
+    k.handover(senderId),
+    k.ordered(senderId),
+    k.lang(senderId),
+    k.image(senderId),
+    k.caption(senderId)
+  );
+}
+
 /* ── Duplicate order guard ──────────────────────────────────
    Without this, a customer agreeing twice produces two order rows
    — and gets charged and shipped twice.

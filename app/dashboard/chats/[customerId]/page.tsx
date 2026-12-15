@@ -19,6 +19,7 @@ import { intentLabel, wantedLabel } from '../../../../lib/i18n';
 import { Card, Pill, Empty, whenLabel } from '../../../../components/ui';
 import { C, R } from '../../theme';
 import ReleaseButton from './ReleaseButton';
+import DeleteDataButton from './DeleteDataButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -228,6 +229,10 @@ export default async function Thread({
       >
         {t('← กลับไปรายการแชท', '← Back to chats')}
       </a>
+
+      <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${C.line}` }}>
+        <DeleteDataButton customerId={c.customerId} locale={locale} />
+      </div>
     </>
   );
 }
