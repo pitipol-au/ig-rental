@@ -92,7 +92,11 @@ const SUMMARY_GUARD =
  *  because the model follows the final instruction most closely.
  *  Each line fixes something a real reply got wrong. */
 const REPLY_SHAPE =
-  'Keep the reply short and natural, like a friendly shop admin chatting. ' +
+  // Length is speed: Typhoon writes about 14 tokens a second, so every
+  // extra line is roughly another second the customer waits.
+  'Keep the reply SHORT and natural, like a friendly shop admin chatting: ' +
+  'at most 3 short lines, about 40 Thai words or 30 English words, unless you ' +
+  'are listing products or showing an order summary. ' +
   'Never repeat the customer\'s request back to them, and never write as if ' +
   'you were the person receiving it. Vary the opening; do not start every ' +
   'reply with "ได้เลยค่ะ". ' +
@@ -684,7 +688,9 @@ export async function draftAIReply(senderId: string, text: string): Promise<Repl
         authorization: `Bearer ${process.env.TYPHOON_API_KEY}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ model: MODEL, messages, max_tokens: 600 }),
+      // A ceiling, not a target: REPLY_SHAPE asks for far less. Kept high
+      // enough that an order summary for a few items is never cut off.
+      body: JSON.stringify({ model: MODEL, messages, max_tokens: 400 }),
     });
 
     if (!res.ok) {

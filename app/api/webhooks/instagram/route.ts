@@ -306,6 +306,11 @@ async function handleEvent(event: any) {
      drops it unused — see draftAIReply() in lib/ai.ts for why that
      leaves no trace in history.
      ─────────────────────────────────────────────────────── */
+  // "Typing…" in the customer's chat right away, so the wait for the
+  // model reads as someone answering rather than being ignored. Not
+  // awaited: it must never delay or break the real reply.
+  showTyping(senderId);
+
   const started = Date.now();
   const draftPromise = draftAIReply(senderId, text);
   const a = await analyze(senderId, text);
@@ -479,6 +484,30 @@ function orderConfirmation(orderNo: string, total: number, thai: boolean): strin
 /* ─────────────────────────────────────────────────────────────
    Sending
    ───────────────────────────────────────────────────────────── */
+
+/** Show the typing indicator. Instagram clears it by itself when our
+ *  reply arrives (or after about 20 seconds). Failure is only logged:
+ *  this is cosmetic, and the reply must go out regardless. */
+function showTyping(recipientId: string): void {
+  getIgToken()
+    .then(token =>
+      fetch('https://graph.instagram.com/v23.0/me/messages', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          recipient: { id: recipientId },
+          sender_action: 'typing_on',
+        }),
+      })
+    )
+    .then(async res => {
+      if (!res.ok) console.warn('[TYPING] failed:', (await res.text()).slice(0, 200));
+    })
+    .catch(err => console.warn('[TYPING] failed:', err));
+}
 async function sendMessage(recipientId: string, text: string) {
   // Record before sending so we recognise the echo when it returns.
   await markBotSent(text);

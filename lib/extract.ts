@@ -181,7 +181,7 @@ RENTAL DATES (pickupDate, returnDate):
   not a day.
 
 === FORMAT ===
-{"intent":"question","tier":1,"tierReason":"","confirmed":false,"items":[],"pickupDate":"","returnDate":"","subtotal":0,"shipping":${shipping},"depositTotal":0,"total":0,"missing":[]}`;
+{"intent":"question","tierReason":"","confirmed":false,"items":[],"pickupDate":"","returnDate":"","missing":[]}`;
 }
 
 export async function analyze(
